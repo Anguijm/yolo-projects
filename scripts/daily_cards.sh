@@ -1,8 +1,11 @@
 #!/bin/bash
 # Daily card run (MS-S1, cron 05:50 JST, under job-guard): reads the Gemini "YOLO Watch Log" sheet through the
-# signed-in Chrome, turns rows from the last 3 days that have no card yet into cards on the Claude subscription,
-# opens a pull request and merges it when secret-scan and validate pass. Added 2026-10-19 (his ruling: "1&2",
-# browser-driven reader).
+# signed-in Chrome, turns rows from the last 3 days that have no card yet into cards, opens a pull request and
+# merges it when secret-scan and validate pass. Added 2026-10-19 (his ruling: "1&2", browser-driven reader).
+# Two Claude calls a run, paid two ways since 2026-12-08: the reader (step 2) stays on the subscription sign-in,
+# because the Claude in Chrome tools do not load under an API key (tested 2026-12-08: the reader had no browser
+# tools); the card writer (step 3, scripts/cards_from_sheet.py) uses the home-jobs key. So a spent weekly
+# subscription limit still stops the run at the reader.
 set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
 REPO="$HOME/projects/yolo-projects"; CACHE="$HOME/.cache/yolo-sheet"; SHEET=1mufW3cDGusQiFWCb1QxH3zsIrg44beDKwKBvgJYdrgU
@@ -56,7 +59,7 @@ git add experiments.json
 git commit -q -m "Cards from the Gemini watch sheet ($(date +%F))"
 git push -q -u origin "$B"
 URL=$(gh pr create -R Anguijm/yolo-projects --base main --head "$B" --title "Cards from the Gemini watch sheet ($(date +%F))" \
-  --body "New cards from the YOLO Watch Log sheet, written on the Claude subscription by scripts/cards_from_sheet.py. Merged by the daily run when secret-scan and validate pass.")
+  --body "New cards from the YOLO Watch Log sheet, written by scripts/cards_from_sheet.py. Merged by the daily run when secret-scan and validate pass.")
 echo "$URL"
 chk() { gh pr checks "$URL" 2>&1 || true; }   # gh exits non-zero while any check fails (the ignored council one), so never let that stop the script
 n=0; until { O=$(chk); echo "$O" | grep -q "^validate" && ! echo "$O" | grep -q -i "pending\|in_progress\|queued"; }; do
