@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""Turn new rows of the Gemini "YOLO Watch Log" sheet into experiment cards, on the Claude subscription.
+"""Turn new rows of the Gemini "YOLO Watch Log" sheet into experiment cards, with one Claude call.
 
 Replaces the API-key step of scripts/process_experiments.py (paused 2026-10-18). Input is the sheet exported as CSV
 (first argument). Rows whose video id is already on a card are skipped. New cards are appended to experiments.json
 in the same shape the old workflow wrote. Nothing is committed or pushed here.
+
+Paid from the home-jobs key since 2026-12-08 (the operator's word, after the weekly subscription limit stopped the
+daily run); before that, the subscription. The key file is read here and handed to the one claude command only; it is
+never printed or stored. A missing key stops the run before any model call: it never falls back to another way of
+paying. YOLO_CARDS_LANE=subscription runs the call on the signed-in subscription instead.
 Usage: cards_from_sheet.py sheet.csv [--dry]
 """
 import csv, io, json, os, re, subprocess, sys
@@ -79,12 +84,27 @@ Output a JSON array. Each card must have exactly this structure:
 
 Output ONLY the JSON array. No markdown, no explanation."""
     env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+    lane = os.environ.get("YOLO_CARDS_LANE", "home-jobs key")
+    if lane != "subscription":
+        key_file = Path(os.environ.get("YOLO_CARDS_KEY_FILE", "~/.config/home-jobs/key")).expanduser()
+        try:
+            env["ANTHROPIC_API_KEY"] = key_file.read_text().strip()
+        except OSError as e:
+            sys.exit(f"card writer key not readable ({key_file}: {e.strerror}); no model call made")
+        if not env["ANTHROPIC_API_KEY"]:
+            sys.exit(f"card writer key file is empty ({key_file}); no model call made")
     p = subprocess.run([os.path.expanduser("~/.local/bin/claude"), "-p", "--model", "sonnet", "--system-prompt", "You output only valid JSON.",
-                        "--setting-sources", "", "--tools", "", "--no-session-persistence"],
+                        "--setting-sources", "", "--tools", "", "--no-session-persistence", "--output-format", "json"],
                        input=prompt, capture_output=True, text=True, timeout=600, env=env)
-    out = p.stdout.strip()
-    if p.returncode or not out:
-        sys.exit(f"claude failed rc={p.returncode}: {p.stderr[:300]}")
+    # --output-format json wraps the reply: "result" is the model's text, "total_cost_usd" what this one call cost.
+    try:
+        reply = json.loads(p.stdout)
+        out, cost, failed = str(reply.get("result") or "").strip(), reply.get("total_cost_usd"), bool(reply.get("is_error"))
+    except (json.JSONDecodeError, AttributeError):
+        out, cost, failed = "", None, True
+    if p.returncode or failed or not out:
+        sys.exit(f"claude failed rc={p.returncode} ({lane}): {(out or p.stdout.strip() or p.stderr)[:300]}")
+    print(f"card writer call: ${cost:.4f} on the {lane}" if isinstance(cost, (int, float)) else f"card writer call: cost not reported, on the {lane}")
     out = re.sub(r"^```(?:json)?|```$", "", out.strip(), flags=re.M).strip()
     cards = json.loads(out)
     ids = {e["id"] for e in exp}
