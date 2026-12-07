@@ -17,6 +17,10 @@ Updated 2026-10-24 (JST), docs refresh.
 - Daily cards: cron 05:50 JST, `scripts/daily_cards.sh` under job-guard `yolo-cards-daily`, merges its own PR on
   secret-scan plus validate, then nudges this session through `tmux -L yolo` (the nudge was missing from PR #46,
   2026-10-21, until it was restored 2026-10-23 at John's word). Verdicts: `.harness/card_reviews.md`.
+  Two Claude calls a run, paid two ways since 2026-12-08 (John: "You can also move to the home jobs key", PR #126):
+  the card writer (`scripts/cards_from_sheet.py`) uses the home-jobs key and logs its cost in the run log; the reader
+  stays on the subscription sign-in, because the Claude in Chrome tools do not load under an API key (tested
+  2026-12-08). So a spent weekly subscription limit still stops the run at the reader, as it did 2026-12-07.
 - Local engine benchmark 2026-10-22 (`experiments/local-engine-bench/results.md`): no switch of dictation's
   llama.cpp build.
 - DraftKings salary job: paused 2026-10-21 (crontab lines commented; backup `~/fantasy/app/crontab.bak-2026-10-21`).
