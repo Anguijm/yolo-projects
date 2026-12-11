@@ -141,7 +141,7 @@ Channel shortcodes: @NateBJones=nb, @MLOps=mlops, @DavidOndrej=do, [un]prompted=
 Output ONLY the JSON array. No markdown, no explanation."""
 
     response = client.messages.create(
-        model="claude-sonnet-4-6",
+        model="claude-sonnet-5-5",
         # max_tokens raised 4000 -> 16000 (2026-05-08): with supadata transcripts
         # the prompt routinely processes 20+ videos with rich content. The output
         # is up to ~50 cards × ~500 tokens each. The prior 4000 cap silently

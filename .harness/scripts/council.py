@@ -88,7 +88,7 @@ ANGLES_DIR = REPO_ROOT / ".harness" / "council"
 ANGLES = ["bugs", "security", "ui", "guide", "usefulness", "cool", "lessons"]
 GATES = ["plan", "implementation", "tests", "outcome"]
 MODEL_NAME = "gemini-2.5-flash"  # fast, cheap enough to run 7 per gate × 4 gates
-CLAUDE_MODEL = "claude-haiku-4-5-20251001"  # fast fallback when Gemini unavailable
+CLAUDE_MODEL = "claude-haiku-5-5"  # fast fallback when Gemini unavailable
 DEFAULT_MAX_CONTEXT = 150000  # default deliverable byte budget per call (overridable via --max-context)
 MIN_ELISION = 1000  # files within this margin of the budget pass through unchanged rather than triggering head+tail+marker for trivial overage
 
@@ -224,7 +224,8 @@ def call_angle(angle: str, user_message: str, _retry: bool = False) -> Verdict:
                 "system": system_prompt + "\n\nReturn ONLY valid JSON. No prose, no markdown fences.",
                 "messages": [{"role": "user", "content": user_message}],
             }
-            if "opus-4" not in CLAUDE_MODEL:
+            # 2026-12-11: 5.x models are treated like Opus 4.x and get no temperature.
+            if "opus-4" not in CLAUDE_MODEL and "-5-" not in CLAUDE_MODEL:
                 claude_params["temperature"] = 0.4
             response = _ANTHROPIC_CLIENT.messages.create(**claude_params)
             raw = response.content[0].text
